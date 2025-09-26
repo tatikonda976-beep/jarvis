@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JARVIS AI</title>
+  <style>
+    body {
+      background: black;
+      color: cyan;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: auto;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: linear-gradient(to right, rgba(0,255,255,0.2) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(0,255,255,0.2) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: -1;
+    }
+    #circle {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      border: 3px solid cyan;
+      margin: 40px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: bold;
+      text-shadow: 0 0 10px cyan;
+      box-shadow: 0 0 30px cyan, inset 0 0 20px cyan;
+      transition: all 0.3s ease;
+    }
+    #circle.active {
+      box-shadow: 0 0 50px cyan, inset 0 0 30px cyan;
+      text-shadow: 0 0 20px cyan;
+    }
+    #voiceBtn {
+      margin-top: 10px;
+      padding: 12px 25px;
+      font-size: 18px;
+      background: cyan;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    #voiceBtn:hover { background: #00ffffa8; }
+    #status { margin-top: 15px; font-size: 18px; }
+    .search-container {
+      margin-top: 15px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      max-width: 90%;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    #searchInput {
+      padding: 10px;
+      font-size: 16px;
+      background: rgba(0, 255, 255, 0.1);
+      border: 2px solid cyan;
+      border-radius: 8px;
+      color: white;
+      width: 250px;
+      outline: none;
+    }
+    #searchInput::placeholder { color: rgba(0, 255, 255, 0.5); }
+    #searchBtn {
+      padding: 10px 20px;
+      font-size: 16px;
+      background: cyan;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #searchBtn:hover { background: #00ffffa8; }
+    .output-text {
+      margin-top: 10px;
+      padding: 10px;
+      background: rgba(0, 255, 255, 0.1);
+      border: 1px solid cyan;
+      border-radius: 8px;
+      color: white;
+      font-size: 16px;
+      max-width: 90%;
+      margin-left: auto;
+      margin-right: auto;
+      text-align: left;
+    }
+    .output-text.input { color: #00ffff; }
+    .output-text.response { color: #00ccff; }
+  </style>
+</head>
+<body>
+  <div id="circle">JARVIS</div>
+  <button id="voiceBtn">🎤 Activate Voice</button>
+
+  <div class="search-container">
+    <input type="text" id="searchInput" placeholder="Type to ask...">
+    <button id="searchBtn">Send</button>
+  </div>
+
+  <div id="status">Status: Idle</div>
+  <div id="output"></div>
+
+  <script>
+    const API_KEY = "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"; // Replace with your OpenAI API key
+    const statusEl = document.getElementById("status");
+    const circleEl = document.getElementById("circle");
+    const output = document.getElementById("output");
+    const searchInput = document.getElementById("searchInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const voiceBtn = document.getElementById("voiceBtn");
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+    } else {
+      statusEl.textContent = "Error: Speech recognition not supported.";
+    }
+
+    function displayOutput(text, type) {
+      const outputText = document.createElement("div");
+      outputText.className = output-text ${type};
+      outputText.textContent = text;
+      output.appendChild(outputText);
+      output.scrollTop = output.scrollHeight;
+    }
+
+    async function askOpenAI(prompt, inputType="text") {
+      try {
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method:"POST",
+          headers:{
+            "Content-Type":"application/json",
+            "Authorization":Bearer ${API_KEY}
+          },
+          body:JSON.stringify({
+            model:"gpt-4o-mini",
+            messages:[{role:"user", content:prompt}]
+          })
+        });
+        const data = await res.json();
+        let reply = data.choices?.[0]?.message?.content || "No response from AI";
+
+        if (inputType === "text") {
+          displayOutput("Response: " + reply, "response");
+        } else {
+          const speech = new SpeechSynthesisUtterance(reply);
+          speech.lang = "en-US";
+          window.speechSynthesis.speak(speech);
+        }
+      } catch (err) {
+        console.error(err);
+        if (inputType === "text") {
+          displayOutput("Response: Could not connect to OpenAI", "response");
+        } else {
+          const speech = new SpeechSynthesisUtterance("Could not connect to OpenAI");
+          speech.lang = "en-US";
+          window.speechSynthesis.speak(speech);
+        }
+      }
+    }
+
+    // Voice input
+    if (recognition) {
+      voiceBtn.onclick = () => recognition.start();
+      recognition.onstart = () => { statusEl.textContent = "🎤 Listening..."; circleEl.classList.add("active"); };
+      recognition.onend = () => { statusEl.textContent = "Status: Idle"; circleEl.classList.remove("active"); };
+      recognition.onresult = (event) => {
+        const command = event.results[0][0].transcript.toLowerCase();
+        statusEl.textContent = "You said: " + command;
+        askOpenAI(command, "voice"); // reply in voice only
+      };
+    }
+
+    // Text input
+    searchBtn.onclick = () => {
+      const query = searchInput.value.trim();
+      if (query) {
+        statusEl.textContent = "You typed: " + query;
+        displayOutput("Input: " + query, "input");
+        askOpenAI(query, "text"); // reply in text only
+        searchInput.value = "";
+      }
+    };
+    searchInput.addEventListener("keypress", (event) => { if (event.key === "Enter") searchBtn.click(); });
+  </script>
+</body>
+</html>
